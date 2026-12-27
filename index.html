@@ -467,12 +467,15 @@ function graphSVG(d,line){
   return g+'</svg>';
 }
 function uGraph(line){
-  const d=line?lineData():barData(),{unit,labels,step,base,m,title}=d,vals=m.map(k=>base+k*step),g=graphSVG(d,line),N=vals.length;
+  /* 꺾은선은 '가장 많이 변한 때'를 낼 차례면, 답이 하나뿐인 그래프를 골라요 */
+  const change=line&&r(9)===0,oneTop=m=>{const f=m.slice(1).map((v,k)=>Math.abs(v-m[k]));return f.filter(x=>x===Math.max(...f)).length===1};
+  let d=line?lineData():barData();while(change&&!oneTop(d.m))d=lineData();
+  const {unit,labels,step,base,m,title}=d,vals=m.map(k=>base+k*step),g=graphSVG(d,line),N=vals.length;
   const ask=(s,ans,why,wrong,extra)=>mk(s+g,ans,why,[...new Set(wrong)].filter(x=>x!==ans),extra||(()=>''),title+' 그래프: '+s);
   const num=(s,ans,why,wrong)=>ask(s,ans+unit,why,wrong.filter(x=>x>0).map(x=>x+unit),near(ans,step,unit));
   const one='세로 눈금 5칸이 '+5*step+unit+'이니까 한 칸은 '+step+unit+' 이에요.';
   const off=m.map((k,i)=>k%5?i:-1).filter(i=>i>=0),i=pickOne(off),j=pickOne(off.filter(x=>x!==i)),hi=Math.max(vals[i],vals[j]),lo=Math.min(vals[i],vals[j]);
-  const t=pickOne(line?[0,1,1,1,2,2,3,4,5]:[0,1,1,1,2,2,3,4,5]);
+  const t=change?4:pickOne(line?[0,1,1,1,2,2,3,5]:[0,1,1,1,2,2,3,4,5]);
   if(t===0)return num('세로 눈금 한 칸의 크기는?',step,one,[step*5,step*2,step*10,step===5?2:5,1]);
   if(t===1)return num(labels[i]+'의 값을 읽어 보세요.',vals[i],one,[vals[i]+step,vals[i]-step,base+m[i],vals[i]+step*5,vals[i]-step*5]);
   if(t===2)return ask('값이 '+vals[i]+unit+'인 것은?',labels[i],one,labels,null);
@@ -623,11 +626,6 @@ bar:[
     return mk('네 항목의 값을 모두 더하면?'+graphSVG(d,0),v+u,vals.join(' + ')+' = '+v,[v+d.step+u,v-d.step+u,v+d.step*5+u],near(v,d.step*2,u),d.title+' 그래프: 모두 더하면?')}
 ],
 line:[
-  ...[1,1,0].map(most=>()=>{const d=lineData(),at=r(5),m=[rint(1,2)];
-    /* 한 구간만 확 다르게: 가장 많이(4~5칸) 또는 가장 적게(1칸) */
-    for(let i=0;i<5;i++)m.push(m[i]+(i===at?(most?rint(4,5):1):(most?rint(1,2):rint(2,3))));
-    d.m=m;const span=k=>d.labels[k]+'와 '+d.labels[k+1]+' 사이',q='변화가 가장 '+(most?'큰':'작은')+' 때는 언제인가요?';
-    return mk(q+graphSVG(d,1),span(at),'선이 가장 '+(most?'많이':'적게')+' 기울어진 곳을 찾아요.',[0,1,2,3,4].filter(k=>k!==at).map(span),()=>'',d.title+' 그래프: '+q)}),
   ()=>{const d=lineData(),vals=d.m.map(k=>d.base+k*d.step),v=Math.max(...vals)-Math.min(...vals),u=d.unit;
     return mk('가장 큰 값과 가장 작은 값의 차는?'+graphSVG(d,1),v+u,Math.max(...vals)+' − '+Math.min(...vals)+' = '+v,[v+d.step+u,v>d.step?v-d.step+u:'',v+d.step*5+u,Math.max(...vals)+u],near(v,d.step*2,u),d.title+' 그래프: 가장 큰 값과 작은 값의 차는?')}
 ]};
