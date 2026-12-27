@@ -645,7 +645,7 @@ const IC={sword:ico('<path d="M21 3h-4L8 12l4 4 9-9zM5 11l8 8M8.500 15.500L3.500
   invite:ico('<circle cx="9" cy="8" r="3.500"/><path d="M3 20c0-3.500 2.500-6 6-6s6 2.500 6 6M18.500 8v6M15.500 11h6"/>'),
   cup:ico('<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1.500 4.500 3.500 4.500M17 6h3c0 3-1.500 4.500-3.500 4.500M12 14v4M8 20.500h8"/>')};
 let MODE='boss';try{if(localStorage.getItem('ds_mode')==='live')MODE='live'}catch(e){}
-const soloCode=()=>MODE==='live'?'MS02':ROOMCODE,MODE_NAME={boss:IC.sword+' 보스 잡기',live:IC.clock+' 5분 버티기'},LIVE_T=300;
+const soloCode=()=>MODE==='live'?'MS03':ROOMCODE,MODE_NAME={boss:IC.sword+' 보스 잡기',live:IC.clock+' 5분 버티기'},LIVE_T=300;
 /* 버티기 난이도: 시간이 지날수록 몬스터가 튼튼해지고, 아프고, 많아져요 */
 const HARD={hp:.35,dmg:.2,gap:500};
 const hardHp=t=>MODE==='live'?1+HARD.hp*t/60:1,hardDmg=t=>MODE==='live'?1+HARD.dmg*t/60:1;   /* 냠냠 퀴즈 미로의 표를 같이 써요. 0이 들어가서 미로 방 코드와 안 겹쳐요 */
@@ -665,7 +665,7 @@ async function saveScore(nickname,score,corrects){
 }
 async function topScores(today,code=ROOM||soloCode(),max=10){
   const from=new Date();from.setHours(0,0,0,0);let rows;
-  if(DB){const res=await api('quizmaze_scores?room_code=eq.'+code+'&select=player_id,nickname,score,created_at&order=score.desc&limit=1000'+(today?'&created_at=gte.'+from.toISOString():''));
+  if(DB){const res=await api('quizmaze_scores?room_code=eq.'+code+'&select=player_id,nickname,score,corrects,created_at&order=score.desc&limit=1000'+(today?'&created_at=gte.'+from.toISOString():''));
     if(!res.ok)throw new Error(res.status);rows=await res.json()}
   else rows=localRows().filter(x=>!today||new Date(x.created_at)>=from).sort((a,b)=>b.score-a.score);
   const seen=new Set();return rows.filter(x=>{const k=x.player_id+'|'+x.nickname;if(seen.has(k))return false;seen.add(k);return true}).slice(0,max);
@@ -676,7 +676,7 @@ function showRank(box,me,today=!ROOM){
   box.innerHTML='<div class="rk"><div class="tabs"><b>'+IC.cup+' '+(DB?'우리 반 순위':'이 기기 순위')+'</b>'+(ROOM?'':'<button type="button" data-t="1" aria-pressed="'+today+'">오늘</button><button type="button" data-t="0" aria-pressed="'+!today+'">전체</button>')+'</div><div class="list">불러오는 중…</div></div>';
   box.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>showRank(box,me,b.dataset.t==='1'));
   const list=box.querySelector('.list');
-  topScores(today).then(rows=>{list.innerHTML=rows.length?rows.map((x,i)=>'<div class="rw'+(x.player_id===PID&&x.nickname===me?' me':'')+'"><i>'+(['🥇','🥈','🥉'][i]||i+1)+'</i><span>'+esc(x.nickname)+'</span><b>'+rankText(Number(x.score))+'</b></div>').join(''):'아직 기록이 없어요'})
+  topScores(today).then(rows=>{list.innerHTML=rows.length?rows.map((x,i)=>'<div class="rw'+(x.player_id===PID&&x.nickname===me?' me':'')+'"><i>'+(['🥇','🥈','🥉'][i]||i+1)+'</i><span>'+esc(x.nickname)+'</span><b>'+rankText(Number(x.score),Number(x.corrects))+'</b></div>').join(''):'아직 기록이 없어요'})
     .catch(()=>{list.textContent='순위를 불러오지 못했어요. 인터넷을 확인해 주세요.'});
 }
 /* 결과 화면의 이름 입력 */
@@ -828,10 +828,15 @@ let STUDENT=!!ROOM,roomError='',poll=0,sentAt=0;
 /* 서버에는 숫자 하나만 저장해요.
    보스 잡기: 보스가 나오기 전까지의 정답이 먼저(1개 = 200점), 같으면 빨리 잡은 순(1~199점, 0은 아직 못 잡음)
    5분 버티기: 버틴 시간이 먼저(1초 = 60점), 같으면 정답이 많은 순(0~59점) */
-const scoreOf=(g,win)=>MODE==='live'?Math.min(LIVE_T,Math.floor(g.t+.001))*60+Math.min(59,g.right)
+/* 5분 버티기: 버틴 초 + 정답 1개당 10점 */
+const ANS_PT=10;
+const scoreOf=(g,win)=>MODE==='live'?Math.min(LIVE_T,Math.floor(g.t+.001))+ANS_PT*Math.min(100,g.right)
   :Math.min(99,g.rb)*200+(win?Math.max(1,Math.min(199,199-(Math.floor(g.t)-180))):0);
 const mmss=t=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
-const rankText=sc=>{if(MODE==='live'){const t=Math.floor(sc/60);return(t>=LIVE_T?'5분 성공':mmss(t)+' 버팀')+' · 정답 '+sc%60+'개'}
+const rankText=(sc,right)=>{if(MODE==='live'){
+    /* 1300 을 넘는 점수는 예전 방식(초×60+정답) 기록이에요 */
+    if(sc>1300){const t=Math.floor(sc/60);return(t>=LIVE_T?'5분 성공':mmss(t)+' 버팀')+' · 정답 '+sc%60+'개'}
+    const c=Math.min(100,right||0),t=sc-ANS_PT*c;return sc+'점 · '+(t>=LIVE_T?'5분 성공':mmss(t))+' · 정답 '+c+'개'}
   const n=Math.floor(sc/200),b=sc%200;return'정답 '+n+'개'+(b===1?' · 6분 넘어 클리어':b?' · '+mmss(180+199-b)+' 클리어':'')};
 const unitNames=()=>UNITS.filter(u=>SEL.includes(u[0])).map(u=>u[1]).join(' · ');
 const genCode=()=>Array.from({length:4},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[r(32)]).join('');
@@ -847,7 +852,7 @@ async function joinRoom(){
 function studentMenu(extra){
   G=null;clearInterval(poll);
   if(roomError){ov.innerHTML='<div class="pn"><h1>앗!</h1><p>'+roomError+'</p><button class="btn pri" id="again">다시 시도</button></div>';$('#again').onclick=joinRoom;return}
-  ov.innerHTML='<div class="pn">'+(extra||'')+'<div class="hero" style="background-image:url('+HERO_SRC+')"></div><h1>수학 서바이버</h1><p class="un-list"><b>'+MODE_NAME[MODE]+'</b> · '+unitNames()+'</p><ul class="how"><li><i>👆</i><span>화면을 끌어서 움직여요. 공격은 자동!</span></li><li><i>⭕</i><span>문제를 맞히면 <b>강화</b>, 틀리면 체력 −15</span></li><li><i>☕</i><span>문제 푸는 동안은 <b>체력도 시간도 멈춰요</b>. 느긋하게 풀어요!</span></li><li><i>🎁</i><span><b>3번 연속</b> 맞히면 선물! 폭탄 💣 이나 체력 ❤️ (그다음부터는 5번)</span></li>'+(MODE==='live'?'<li><i>⏱</i><span><b>5분</b> 버티면 성공! 갈수록 몬스터가 세져요</span></li><li><i>🏆</i><span>순위는 <b>오래 버틴 순</b>, 같으면 <b>정답이 많은 순</b></span></li>':'<li><i>👹</i><span><b>3분</b> 뒤 나오는 <b>최종 보스</b>를 잡으면 승리!</span></li><li><i>🏆</i><span>순위는 <b>보스 나오기 전 정답</b>이 많은 순, 같으면 <b>빨리 잡은 순</b></span></li>')+'</ul><form class="nf"><input maxlength="4" placeholder="이름 (4글자까지)" aria-label="이름" autocomplete="off"><button class="btn pri" id="start">게임 시작</button></form>'+(ROOM?'':'<button type="button" class="btn" id="toT">선생님 화면으로</button>')+'</div>';
+  ov.innerHTML='<div class="pn">'+(extra||'')+'<div class="hero" style="background-image:url('+HERO_SRC+')"></div><h1>수학 서바이버</h1><p class="un-list"><b>'+MODE_NAME[MODE]+'</b> · '+unitNames()+'</p><ul class="how"><li><i>👆</i><span>화면을 끌어서 움직여요. 공격은 자동!</span></li><li><i>⭕</i><span>문제를 맞히면 <b>강화</b>, 틀리면 체력 −15</span></li><li><i>☕</i><span>문제 푸는 동안은 <b>체력도 시간도 멈춰요</b>. 느긋하게 풀어요!</span></li><li><i>🎁</i><span><b>3번 연속</b> 맞히면 선물! 폭탄 💣 이나 체력 ❤️ (그다음부터는 5번)</span></li>'+(MODE==='live'?'<li><i>⏱</i><span><b>5분</b> 버티면 성공! 갈수록 몬스터가 세져요</span></li><li><i>🏆</i><span>점수 = <b>버틴 초</b> + <b>정답 1개에 10점</b></span></li>':'<li><i>👹</i><span><b>3분</b> 뒤 나오는 <b>최종 보스</b>를 잡으면 승리!</span></li><li><i>🏆</i><span>순위는 <b>보스 나오기 전 정답</b>이 많은 순, 같으면 <b>빨리 잡은 순</b></span></li>')+'</ul><form class="nf"><input maxlength="4" placeholder="이름 (4글자까지)" aria-label="이름" autocomplete="off"><button class="btn pri" id="start">게임 시작</button></form>'+(ROOM?'':'<button type="button" class="btn" id="toT">선생님 화면으로</button>')+'</div>';
   const inp=ov.querySelector('input');inp.value=(store('ds_nick')||'').slice(0,4);
   ov.querySelector('form').onsubmit=ev=>{ev.preventDefault();const n=inp.value.trim().slice(0,4);if(!n){inp.focus();return}store('ds_nick',n);inp.blur();audio();bag=[];sentAt=0;newGame(3)};
   if(!ROOM)$('#toT').onclick=()=>{STUDENT=false;menu()};
@@ -897,7 +902,7 @@ function roomScreen(code){
   if(code&&DB)$('#wr').onclick=e=>wrongReport(code,e.currentTarget);
   if(!code)$('#toS').onclick=()=>{STUDENT=true;menu()};
   const draw=()=>{const list=$('#list');if(!list){clearInterval(poll);return}
-    topScores(false,code||soloCode(),40).then(rows=>{if(!list.isConnected||!rows.length)return;$('#cnt').textContent=rows.length+'명';list.innerHTML=rows.map((x,i)=>'<div class="rw"><i>'+(['🥇','🥈','🥉'][i]||i+1)+'</i><span>'+esc(x.nickname)+'</span><b>'+rankText(Number(x.score))+'</b></div>').join('')}).catch(()=>{})};
+    topScores(false,code||soloCode(),40).then(rows=>{if(!list.isConnected||!rows.length)return;$('#cnt').textContent=rows.length+'명';list.innerHTML=rows.map((x,i)=>'<div class="rw"><i>'+(['🥇','🥈','🥉'][i]||i+1)+'</i><span>'+esc(x.nickname)+'</span><b>'+rankText(Number(x.score),Number(x.corrects))+'</b></div>').join('')}).catch(()=>{})};
   draw();if(code)poll=setInterval(draw,3000);
 }
 function menu(extra){
@@ -919,10 +924,10 @@ function menu(extra){
   $('#start').onclick=()=>{bag=[];newGame(3)};
 }
 function end(win){
-  G.over=true;let best=0;try{best=+localStorage.getItem('ds_best_'+MODE)||0}catch(e){}
-  const sc=scoreOf(G,win);(win?SFX.win:SFX.lose)();if(sc>best){try{localStorage.setItem('ds_best_'+MODE,sc)}catch(e){}}
+  G.over=true;const bk=MODE==='live'?'ds_best_live2':'ds_best_'+MODE;let best=0,bestR=0;try{best=+localStorage.getItem(bk)||0;bestR=+localStorage.getItem(bk+'_r')||0}catch(e){}
+  const sc=scoreOf(G,win);(win?SFX.win:SFX.lose)();if(sc>best){try{localStorage.setItem(bk,sc);localStorage.setItem(bk+'_r',G.right)}catch(e){}}
   const m=Math.floor(G.t/60),ss=String(Math.floor(G.t%60)).padStart(2,'0'),acc=G.tries?Math.round(G.right/G.tries*100):0,g=G;
-  ov.innerHTML='<div class="pn"><span class="tag">'+(win?'CLEAR':'GAME OVER')+'</span><h1>'+(win?'수학 왕국을 지켰어요!':'쓰러졌어요')+'</h1><div class="sub">'+m+':'+ss+' 생존</div><div class="st"><div>처치 수<b>'+g.kills+'</b></div><div>최종 레벨<b>'+g.lv+'</b></div><div>정답률<b>'+acc+'%</b></div><div>순위 기록<b style="font-size:.8em">'+rankText(sc)+'</b></div><div>최고 연속 정답<b>🔥 '+g.maxCombo+'</b></div><div>맞힌 문제<b>'+g.right+' / '+g.tries+'</b></div></div><p style="margin-bottom:16px">'+(sc>best?'🎊 신기록!':'최고 기록 '+rankText(best))+'</p><div id="rb"></div>'+(g.miss.length?'<div class="why"><b>다시 볼 문제</b>'+g.miss.slice(-4).map(p=>FR(p.q)+' → <em>'+FR(p.ans)+'</em>').join('<br>')+'</div>':'')+'<div class="row"><button class="btn pri" id="re">다시 도전</button></div></div>';
+  ov.innerHTML='<div class="pn"><span class="tag">'+(win?'CLEAR':'GAME OVER')+'</span><h1>'+(win?'수학 왕국을 지켰어요!':'쓰러졌어요')+'</h1><div class="sub">'+m+':'+ss+' 생존</div><div class="st"><div>처치 수<b>'+g.kills+'</b></div><div>최종 레벨<b>'+g.lv+'</b></div><div>정답률<b>'+acc+'%</b></div><div>순위 기록<b style="font-size:.8em">'+rankText(sc,G.right)+'</b></div><div>최고 연속 정답<b>🔥 '+g.maxCombo+'</b></div><div>맞힌 문제<b>'+g.right+' / '+g.tries+'</b></div></div><p style="margin-bottom:16px">'+(sc>best?'🎊 신기록!':'최고 기록 '+rankText(best,bestR))+'</p><div id="rb"></div>'+(g.miss.length?'<div class="why"><b>다시 볼 문제</b>'+g.miss.slice(-4).map(p=>FR(p.q)+' → <em>'+FR(p.ans)+'</em>').join('<br>')+'</div>':'')+'<div class="row"><button class="btn pri" id="re">다시 도전</button></div></div>';
   if(STUDENT){const box=$('#rb'),n=store('ds_nick')||'?';const send=()=>{box.textContent='순위 올리는 중…';saveScore(n,sc,g.right).then(()=>showRank(box,n)).catch(()=>{box.innerHTML='<button class="btn" id="resend">순위 다시 올리기</button>';$('#resend').onclick=send})};send()}
   else rankForm($('#rb'),sc,g.right);
   $('#re').onclick=()=>menu();
