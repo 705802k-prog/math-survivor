@@ -540,9 +540,90 @@ function balance(q,ans,o){
   for(const want of shuf([0,1,2,3])){const lo=fill(below,want,-1),hi=fill(above,3-want,1);if(lo.length+hi.length===3)return[ans,...lo,...hi]}
   return o;
 }
+/* ---------- 문제 더하기: 단원마다 새 유형 ---------- */
+const clockSVG=h=>{const hand=(deg,len,w)=>{const t=deg*Math.PI/180;return'<line x1="140" y1="88" x2="'+(140+len*Math.sin(t))+'" y2="'+(88-len*Math.cos(t))+'" stroke="#111827" stroke-width="'+w+'" stroke-linecap="round"/>'};
+  let s='<circle cx="140" cy="88" r="80" fill="#e0f2fe" stroke="#111827" stroke-width="2.5"/>';
+  for(let k=1;k<=12;k++){const t=k*Math.PI/6;s+='<text x="'+(140+66*Math.sin(t))+'" y="'+(94-66*Math.cos(t))+'" text-anchor="middle" fill="#111827">'+k+'</text>'}
+  return svgBox(s+hand(0,52,4)+hand(h*30,36,7)+'<circle cx="140" cy="88" r="5" fill="#dc2626"/>')};
+const MORE={
+big:[
+  ()=>{const [q,v,why]=pickOne([['1억은 1000만이 몇 개?',10,'1000만이 10개면 1억이에요.'],['1억은 100만이 몇 개?',100,'100만이 100개면 1억이에요.'],['1조는 1000억이 몇 개?',10,'1000억이 10개면 1조예요.'],['1만은 100이 몇 개?',100,'100이 100개면 1만이에요.'],['1만은 1000이 몇 개?',10,'1000이 10개면 1만이에요.']]);
+    return mk(q,v+'개',why,[1,10,100,1000,10000].filter(x=>x!==v).map(x=>x+'개'),()=>'')},
+  ()=>{const ds=shuf([1,2,3,4,5,6,7,8,9]).slice(0,4).concat(0),big=r(2),s=ds.slice().sort((a,b)=>big?b-a:a-b);
+    if(!big&&s[0]===0)[s[0],s[1]]=[s[1],s[0]];const n=+s.join(''),sw=(i,j)=>{const a=s.slice();[a[i],a[j]]=[a[j],a[i]];return a[0]?+a.join(''):0};
+    return mk('수 카드 '+shuf(ds).join(', ')+' 을 한 번씩만 써서 만들 수 있는 가장 '+(big?'큰':'작은')+' 다섯 자리 수는?',com(n),big?'큰 숫자부터 높은 자리에 놓아요.':'작은 숫자부터 놓되, 0은 맨 앞에 올 수 없어요.',[sw(3,4),sw(2,3),sw(1,2),sw(0,1)].filter(Boolean).map(com),k=>com(n+k*9))}
+],
+angle:[
+  ()=>{const h=pickOne([1,2,3,4,5,7,8,9,10,11,6]),v=Math.min(h,12-h)*30;
+    return mk('시계가 '+h+'시예요. 두 바늘이 이루는 작은 쪽 각도는?'+clockSVG(h),v+'°','숫자 한 칸은 30° 예요.',[v+30+'°',v>30?v-30+'°':'',h*6+'°',v+60+'°'],near(v,15,'°'),'시계가 '+h+'시일 때 두 바늘이 이루는 작은 쪽 각도는?')},
+  ()=>{const four=r(2),a=rint(8,20)*5,b=rint(8,20)*5,total=four?360:180,v=four?360-a-b:180-a;
+    return mk(four?'사각형의 두 각이 '+a+'°, '+b+'°예요. 나머지 두 각의 합은?':'삼각형의 한 각이 '+a+'°예요. 나머지 두 각의 합은?',v+'°',(four?'사각형':'삼각형')+'의 각의 합은 '+total+'° 예요.',[(four?180-a:360-a)+'°',(four?a+b:90+a)+'°',v+10+'°'],near(v,10,'°'))}
+],
+mul:[
+  ()=>{const a=rint(105,350),b=rint(12,32),v=a*b,[t,u]=pickOne([['구슬이 한 상자에 '+a+'개씩 '+b+'상자 있어요. 모두 몇 개?','개'],['하루에 '+a+'m씩 '+b+'일 동안 걸었어요. 모두 몇 m?','m'],[a+'원짜리 사탕 '+b+'개의 값은?','원']]);
+    return mk(t,com(v)+u,a+' × '+b+' = '+com(v),[com(v+a)+u,com(v-a)+u,com(v+100)+u,com(v-10)+u],k=>com(v+k*10)+u)},
+  ()=>{const b=rint(12,25),q=rint(4,12),m=rint(1,b-1),n=b*q+m;
+    return mk(n+'쪽짜리 책을 하루에 '+b+'쪽씩 읽어요. 다 읽으려면 며칠 걸릴까요?',q+1+'일',b+'쪽씩 '+q+'일 읽으면 '+m+'쪽이 남아서 하루가 더 필요해요.',[q+'일',q+2+'일',q-1+'일'],k=>q+2+k+'일')},
+  ()=>{const b=rint(6,30),set=shuf([1,2,3,4,5]).slice(0,3).map(k=>b-k),bad=b+rint(0,3);
+    return mk('어떤 수를 '+b+'로 나눌 때, 나머지가 될 수 없는 수는?',bad,'나머지는 나누는 수 '+b+'보다 작아야 해요.',set,k=>k)},
+  ()=>{const b=rint(12,35),q=rint(6,25),n=b*q;
+    return mk('□ × '+b+' = '+n+' 에서 □에 알맞은 수는?',q,n+' ÷ '+b+' = '+q,[q+1,q-1,q+10,q+2],near(q,1))}
+],
+frac:[
+  ()=>{const d=rint(5,12),a=rint(1,d-2),b=rint(a+1,d-1),f=n=>n+'/'+d;
+    return mk('□ + '+f(a)+' = '+f(b)+' 에서 □에 알맞은 수는?',f(b-a),f(b)+' − '+f(a)+' = '+f(b-a),[a+b<d?f(a+b):f(b-a+2),f(b-a+1),b-a>1?f(b-a-1):'',f(d-b+a)],k=>f(b-a+k+1))},
+  ()=>{const d=rint(5,12),a=rint(1,d-1),f=n=>n+'/'+d,t=pickOne([['피자 한 판의','를 먹었어요. 남은 양은 전체의 얼마?'],['주스 한 병의','만큼 마셨어요. 남은 양은 전체의 얼마?'],['색 테이프 한 개의','만큼 썼어요. 남은 길이는 전체의 얼마?']]);
+    return mk(t[0]+' '+f(a)+t[1],f(d-a),'전체는 '+f(d)+'예요. '+f(d)+' − '+f(a)+' = '+f(d-a),[f(a),d-a+1<d?f(d-a+1):'',d-a>1?f(d-a-1):'',f(d)],k=>f(d+k))},
+  ()=>{const d=rint(5,9),w=rint(2,4),a=rint(1,d-1),f=(x,y)=>y?x+' '+y+'/'+d:String(x);
+    return mk('끈 '+w+' m 중에서 '+a+'/'+d+' m를 잘라 썼어요. 남은 끈은 몇 m?',f(w-1,d-a)+' m',w+' = '+(w-1)+' '+d+'/'+d+' 로 바꿔서 빼요.',[f(w,d-a)+' m',f(w-1,a)+' m',w-2>0?f(w-2,d-a)+' m':f(w,a)+' m'],k=>f(w+k,a)+' m')}
+],
+dec:[
+  ()=>{const a=rint(12,30)*10,b=rint(2,a/10-2)*5+5,x=dec(a*10),y=dec(b*10),v=dec((a-b)*10),sum=dec((a+b)*10),p=pickOne([['우유 '+x+' L 중에서 '+y+' L를 마셨어요. 남은 우유는?',' L',0],['리본 '+x+' m 중에서 '+y+' m를 썼어요. 남은 리본은?',' m',0],['고구마를 '+x+' kg 캐고, '+y+' kg 더 캤어요. 모두 몇 kg?',' kg',1]]),ans=p[2]?sum:v,n=p[2]?a+b:a-b;
+    return mk(p[0],ans+p[1],x+(p[2]?' + ':' − ')+y+' = '+ans,[(p[2]?v:sum)+p[1],dec((n+10)*10)+p[1],dec((n+1)*10)+p[1],dec(Math.abs(n-10)*10)+p[1]],k=>dec((n+k*2)*10)+p[1])},
+  ()=>{const a=rint(2,40),b=a+rint(2,40),x=dec(a*100),y=dec(b*100),v=b-a;
+    return mk('□ + '+x+' = '+y+' 에서 □에 알맞은 수는?',dec(v*100),y+' − '+x+' = '+dec(v*100),[dec((a+b)*100),dec((v+1)*100),dec((v+10)*100),v>1?dec((v-1)*100):''],k=>dec((v+k+10)*100))}
+],
+rule:[
+  ()=>{const n=rint(4,7),odd=k=>Array.from({length:k},(_,i)=>2*i+1).join(' + ');
+    return mk('1 + 3 = 4\n1 + 3 + 5 = 9\n1 + 3 + 5 + 7 = 16\n그럼 '+odd(n+1)+' 은?',(n+1)**2,'더한 홀수의 개수를 두 번 곱한 수예요. '+(n+1)+' × '+(n+1),[n*n,(n+2)**2,(n+1)**2+2,(n+1)**2-2],near((n+1)**2,1))},
+  ()=>{const n=rint(4,6),one=k=>+'1'.repeat(k),pal=k=>+(Array.from({length:k},(_,i)=>i+1).join('')+Array.from({length:k-1},(_,i)=>k-1-i).join(''));
+    return mk('11 × 11 = 121\n111 × 111 = 12321\n그럼 '+one(n)+' × '+one(n)+' 은?',String(pal(n)),'곱하는 수의 1이 '+n+'개면 '+n+'까지 올라갔다가 내려와요.',[pal(n-1),pal(n+1),pal(n)+100,pal(n)-100].map(String),k=>String(pal(n)+k*10))},
+  ()=>{const n=rint(5,8),v=n*(n+1)/2;
+    return mk('바둑돌을 첫째 1개, 둘째 3개, 셋째 6개, 넷째 10개 놓았어요. '+['다섯','여섯','일곱','여덟'][n-5]+'째에는 몇 개?',v+'개','2개, 3개, 4개… 처럼 늘어나는 수가 1씩 커져요.',[v-1+'개',v+1+'개',v+n+'개',v-n+'개'],k=>v+n+k+'개')}
+],
+tri:[
+  ()=>{const k=pickOne(['예각','직각','둔각']);let a,b,c;do{a=rint(4,28)*5;b=rint(4,16)*5;c=180-a-b}while(c<20||(Math.max(a,b,c)>90?'둔각':Math.max(a,b,c)===90?'직각':'예각')!==k);
+    return mk('세 각이 '+a+'°, '+b+'°, '+c+'°인 삼각형은 어떤 삼각형일까요?',k+'삼각형','가장 큰 각을 보면 알 수 있어요.',['예각','직각','둔각'].filter(x=>x!==k).map(x=>x+'삼각형').concat('정삼각형'),()=>'')},
+  ()=>{const a=rint(4,15);return r(2)?mk('한 변이 '+a+' cm인 정삼각형의 둘레는?',a*3+' cm','세 변의 길이가 같아요. '+a+' × 3',[a*2+' cm',a*4+' cm',a+3+' cm'],near(a*3,3,' cm'))
+    :mk('둘레가 '+a*3+' cm인 정삼각형의 한 변은?',a+' cm',a*3+' ÷ 3 = '+a,[a+1+' cm',a-1+' cm',a*3-3+' cm'],near(a,2,' cm'))}
+],
+quad:[
+  ()=>{const a=rint(4,15);return mk('둘레가 '+a*4+' cm인 마름모의 한 변은?',a+' cm','네 변의 길이가 같아요. '+a*4+' ÷ 4 = '+a,[a+1+' cm',a*2+' cm',a-1+' cm'],near(a,2,' cm'))},
+  ()=>{const a=rint(5,14),b=rint(2,a-1),p=(a+b)*2;return mk('평행사변형의 둘레가 '+p+' cm이고 한 변이 '+a+' cm예요. 이웃한 변의 길이는?',b+' cm',p+' ÷ 2 = '+(a+b)+', '+(a+b)+' − '+a+' = '+b,[p-a+' cm',a+b+' cm',b+1+' cm',p-a*2+1+' cm'],near(b,2,' cm'))}
+],
+poly:[
+  ()=>{const n=rint(4,6),v=n*(n-3)/2,name=['사','오','육'][n-4]+'각형';
+    return mk(name+'에 그을 수 있는 대각선은 모두 몇 개?'+fig(regPts(n)),v+'개','이웃하지 않는 꼭짓점끼리 이어서 세어 봐요.',[1,2,3,4,5,6,9].filter(x=>x!==v).map(x=>x+'개'),()=>'',name+'에 그을 수 있는 대각선은 몇 개?')},
+  ()=>{const n=rint(5,8),a=rint(3,12);return mk('둘레가 '+n*a+' cm인 '+nm(n)+'의 한 변은?',a+' cm',n*a+' ÷ '+n+' = '+a,[a+1+' cm',a-1+' cm',a+2+' cm',n+' cm'],near(a,3,' cm'))}
+],
+move:[
+  ()=>{let c=fit(pickOne(PIECES));for(let k=r(4);k>0;k--)c=turn(c);
+    const R1=turn(c),R2=turn(R1),R3=turn(R2),LR=flipX(c),UD=flipY(c);
+    const [t,res,why]=pickOne([['왼쪽으로 2번 뒤집은',c,'같은 방향으로 2번 뒤집으면 처음 모양이 돼요.'],['시계 방향으로 90°만큼 2번 돌린',R2,'90°를 2번 돌리면 180° 돌린 것과 같아요.'],['시계 방향으로 90°만큼 4번 돌린',c,'한 바퀴를 돌면 처음 모양이에요.'],['시계 방향으로 270° 돌린',R3,'시계 반대 방향으로 90° 돌린 것과 같아요.'],['오른쪽으로 뒤집고 아래쪽으로 뒤집은',R2,'두 번 뒤집으면 180° 돌린 모양이에요.']]);
+    const ans=cells(res),o=[ans];for(const x of shuf([c,R1,R2,R3,LR,UD,flipX(R1),flipY(R1)])){const v=cells(x);if(o.length<4&&!o.includes(v))o.push(v)}
+    return{q:t+' 모양은?<div class="org">'+cells(c)+'</div>',ans,why,o:shuf(o),short:cells(c)+' 을 '+t+' 모양은?'}}
+],
+bar:[
+  ()=>{const d=barData(),vals=d.m.map(k=>k*d.step),v=vals.reduce((a,b)=>a+b),u=d.unit;
+    return mk('네 항목의 값을 모두 더하면?'+graphSVG(d,0),v+u,vals.join(' + ')+' = '+v,[v+d.step+u,v-d.step+u,v+d.step*5+u],near(v,d.step*2,u),d.title+' 그래프: 모두 더하면?')}
+],
+line:[
+  ()=>{const d=lineData(),vals=d.m.map(k=>d.base+k*d.step),v=Math.max(...vals)-Math.min(...vals),u=d.unit;
+    return mk('가장 큰 값과 가장 작은 값의 차는?'+graphSVG(d,1),v+u,Math.max(...vals)+' − '+Math.min(...vals)+' = '+v,[v+d.step+u,v>d.step?v-d.step+u:'',v+d.step*5+u,Math.max(...vals)+u],near(v,d.step*2,u),d.title+' 그래프: 가장 큰 값과 작은 값의 차는?')}
+]};
 function nextQ(L){
   if(!bag.length)bag=shuf(SEL.flatMap(u=>u==='frac'||u==='dec'?[u,u,u]:[u]));const id=bag.pop(),f=UNITS.find(u=>u[0]===id)[2];let p;
-  for(let k=0;k<8;k++){p=f?f():(r(3)<2?uDecCalc():gen(L));if(p.q!==lastQ)break}lastQ=p.q;return{...p,unit:id,o:sortOpts(p.q,balance(p.q,p.ans,p.o)),q:josa(p.q),why:josa(p.why),short:josa(p.short)};
+  for(let k=0;k<8;k++){p=MORE[id]&&r(5)<2?pickOne(MORE[id])():f?f():(r(3)<2?uDecCalc():gen(L));if(p.q!==lastQ)break}lastQ=p.q;return{...p,unit:id,o:sortOpts(p.q,balance(p.q,p.ans,p.o)),q:josa(p.q),why:josa(p.why),short:josa(p.short)};
 }
 
 /* ---------- 순위: 키가 있으면 우리 반 전체(Supabase), 없으면 이 기기 ---------- */
@@ -815,15 +896,18 @@ function menu(extra){
   G=null;clearInterval(poll);
   if(STUDENT)return studentMenu(extra);
   let last=null;try{last=JSON.parse(store('ds_host'))}catch(e){}
-  ov.innerHTML='<div class="pn">'+(extra||'')+'<div class="hero" style="background-image:url('+HERO_SRC+')"></div><h1>수학 서바이버</h1><div class="sub">MATH SURVIVOR</div><div class="ul">게임 방식</div><div class="md">'+['boss','live'].map(m=>'<button type="button" class="btn" data-m="'+m+'" aria-pressed="'+(MODE===m)+'">'+MODE_NAME[m]+'</button>').join('')+'</div><div class="ul">단원 고르기 <small>여러 개 가능</small></div>'+unitPick()+'<div class="row"><button class="btn pri" id="host" style="font-size:20px;padding:16px 36px">'+IC.invite+' 학생 초대하기</button><button class="btn" id="start">혼자 해 보기</button><button class="btn" id="rank">'+IC.cup+' 순위</button></div>'+(last&&DB?'<button type="button" class="btn" id="last" style="margin-top:18px">지난 방 다시 보기</button>':'')+'</div>';
+  ov.innerHTML='<div class="pn">'+(extra||'')+'<div class="hero" style="background-image:url('+HERO_SRC+')"></div><h1>수학 서바이버</h1><div class="sub">MATH SURVIVOR</div><div class="ul">게임 방식</div><div class="md">'+['boss','live'].map(m=>'<button type="button" class="btn" data-m="'+m+'" aria-pressed="'+(MODE===m)+'">'+MODE_NAME[m]+'</button>').join('')+'</div><div class="ul">단원 고르기 <small>여러 개 가능</small></div>'+unitPick()+'<div class="row"><button class="btn pri" id="host" style="font-size:20px;padding:16px 36px">'+IC.invite+' 학생 초대하기</button><button class="btn" id="start">혼자 해 보기</button>'+(last&&DB?'<button type="button" class="btn" id="last">지난 방 보기</button>':'')+'</div></div>';
   $('#host').onclick=e=>openRoom(e.currentTarget);
   ov.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{MODE=b.dataset.m;store('ds_mode',MODE);ov.querySelectorAll('[data-m]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
   if(last&&DB)$('#last').onclick=()=>{SEL=last.units;MODE=last.mode||'boss';roomScreen(last.code)};
-  const keep=()=>{ov.querySelectorAll('[data-u]').forEach(b=>b.setAttribute('aria-pressed',SEL.includes(b.dataset.u)));try{localStorage.setItem('ds_units',JSON.stringify(SEL))}catch(e){}};
-  ov.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{const id=b.dataset.u,i=SEL.indexOf(id);if(i<0)SEL.push(id);else if(SEL.length>1)SEL.splice(i,1);keep()});
-  /* 학기 이름을 누르면 그 학기만 전부 */
-  ov.querySelectorAll('[data-sem]').forEach(b=>b.onclick=()=>{SEL=UNITS.filter(u=>u[3]===+b.dataset.sem).map(u=>u[0]);keep()});
-  $('#rank').onclick=()=>{ov.innerHTML='<div class="pn"><div id="rb"></div><button class="btn pri" id="back">돌아가기</button></div>';showRank($('#rb'),store('ds_nick'));$('#back').onclick=()=>menu()};
+  const keep=()=>{ov.querySelectorAll('[data-u]').forEach(b=>b.setAttribute('aria-pressed',SEL.includes(b.dataset.u)));
+    ov.querySelectorAll('[data-sem]').forEach(b=>b.setAttribute('aria-pressed',UNITS.filter(u=>u[3]===+b.dataset.sem).every(u=>SEL.includes(u[0]))));
+    ov.querySelectorAll('[data-sem]').forEach(b=>b.querySelector('small').textContent=b.getAttribute('aria-pressed')==='true'?'전체 해제':'전체 고르기');
+    $('#host').disabled=$('#start').disabled=!SEL.length;if(SEL.length)store('ds_units',JSON.stringify(SEL))};
+  ov.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{const id=b.dataset.u,i=SEL.indexOf(id);if(i<0)SEL.push(id);else SEL.splice(i,1);bag=[];keep()});
+  /* 학기 버튼: 그 학기를 전부 넣고, 다 골라져 있으면 전부 빼요. 다른 학기는 그대로 */
+  ov.querySelectorAll('[data-sem]').forEach(b=>b.onclick=()=>{const ids=UNITS.filter(u=>u[3]===+b.dataset.sem).map(u=>u[0]),all=ids.every(id=>SEL.includes(id));SEL=SEL.filter(id=>!ids.includes(id));if(!all)SEL.push(...ids);bag=[];keep()});
+  keep();
   $('#start').onclick=()=>{bag=[];newGame(3)};
 }
 function end(win){
