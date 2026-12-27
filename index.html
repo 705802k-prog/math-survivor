@@ -88,6 +88,11 @@ kbd{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);borde
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
+#rep{position:fixed;inset:0;z-index:20;overflow:auto;background:#fff;color:#111;padding:20px max(16px,calc(50% - 390px)) 60px;user-select:text;-webkit-user-select:text}
+#rep h1{font-size:24px;margin:14px 0 4px;background:none;color:#111;-webkit-text-fill-color:#111;text-align:left}#rep h2{font-size:18px;margin:22px 0 6px;break-after:avoid}#rep h2 small{font-weight:500;color:#666}#rep .meta{margin:4px 0;color:#444}
+#rep table{width:100%;border-collapse:collapse;font-size:14px}#rep th,#rep td{border:1px solid #bbb;padding:6px 8px;text-align:left;vertical-align:middle}#rep th{background:#f1f5f9}#rep td:nth-child(1){width:18%}#rep td:nth-child(3),#rep td:nth-child(4){width:15%}#rep tr{break-inside:avoid}
+#rep .bar{display:flex;gap:8px}#rep .bar .btn:not(.pri){color:#111;background:#eef2f7;border-color:#cbd5e1}
+@media print{html,body{overflow:visible!important;height:auto!important;position:static!important;background:#fff!important}body>*:not(#rep){display:none!important}#rep{position:static;overflow:visible;padding:0}#rep .bar{display:none}@page{margin:14mm}}
 .un-list{color:#fde047;font-weight:700;margin:0 0 12px}
 .pn.wide{width:min(960px,96vw);max-width:96vw}
 .host{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:14px}
@@ -537,7 +542,7 @@ function balance(q,ans,o){
 }
 function nextQ(L){
   if(!bag.length)bag=shuf(SEL.flatMap(u=>u==='frac'||u==='dec'?[u,u,u]:[u]));const id=bag.pop(),f=UNITS.find(u=>u[0]===id)[2];let p;
-  for(let k=0;k<8;k++){p=f?f():(r(3)<2?uDecCalc():gen(L));if(p.q!==lastQ)break}lastQ=p.q;return{...p,o:sortOpts(p.q,balance(p.q,p.ans,p.o)),q:josa(p.q),why:josa(p.why),short:josa(p.short)};
+  for(let k=0;k<8;k++){p=f?f():(r(3)<2?uDecCalc():gen(L));if(p.q!==lastQ)break}lastQ=p.q;return{...p,unit:id,o:sortOpts(p.q,balance(p.q,p.ans,p.o)),q:josa(p.q),why:josa(p.why),short:josa(p.short)};
 }
 
 /* ---------- 순위: 키가 있으면 우리 반 전체(Supabase), 없으면 이 기기 ---------- */
@@ -705,7 +710,7 @@ function levelUp(){
   const bs=ov.querySelectorAll('.op button');
   bs.forEach((b,i)=>b.onclick=()=>{G.tries++;
     if(p.o[i]===p.ans){G.right++;if(!G.fin)G.rb++;G.hp=Math.min(G.mh,G.hp+10);G.combo++;G.maxCombo=Math.max(G.maxCombo,G.combo);if(++G.charge>=G.goal){G.gift=true;G.charge=0;G.goal=5}SFX.good();pick();return}
-    G.miss.push(p.short?{...p,q:p.short}:p);G.combo=0;G.charge=0;SFX.bad();G.hp=Math.max(1,G.hp-15);
+    G.miss.push(p.short?{...p,q:p.short}:p);logWrong(p,p.o[i]);G.combo=0;G.charge=0;SFX.bad();G.hp=Math.max(1,G.hp-15);
     bs.forEach((x,j)=>{x.disabled=true;x.className=p.o[j]===p.ans?'ok':j===i?'x':'dim'});
     ov.querySelector('.fb').outerHTML='<div class="why"><b>체력 -15 · 이번엔 강화가 없어요</b>'+FR(p.why)+'</div><div class="row"><button class="btn pri" id="go" disabled>알겠어요</button></div>';
     const go=$('#go');setTimeout(()=>go.disabled=false,1000);
@@ -760,6 +765,32 @@ function studentMenu(extra){
 }
 /* 게임 중에도 30초마다 점수를 올려서 선생님 순위판이 움직여요 */
 function liveScore(){if(!ROOM||!G||G.over||G.t-sentAt<30)return;sentAt=G.t;saveScore(store('ds_nick')||'?',scoreOf(G,false),G.right).catch(()=>{})}
+/* ---------- 틀린 문제: 학생 화면은 저장하고, 선생님 화면은 모아서 PDF 로 ---------- */
+const plainText=t=>String(t).replace(/<svg[\s\S]*?<\/svg>/g,' [그림] ').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
+function logWrong(p,picked){
+  if(!ROOM||!DB)return;
+  const u=UNITS.find(u=>u[0]===p.unit);
+  api('quizmaze_wrongs',{room_code:ROOM,player_id:PID,nickname:store('ds_nick')||'?',unit:u?u[1]:'',question:plainText(p.short||p.q).slice(0,400),picked:plainText(picked).slice(0,100),answer:plainText(p.ans).slice(0,100)}).catch(()=>{});
+}
+async function wrongReport(code,btn){
+  const label=btn.innerHTML;btn.disabled=true;btn.textContent='모으는 중…';
+  try{
+    const res=await api('quizmaze_wrongs?room_code=eq.'+code+'&select=player_id,nickname,unit,question,picked,answer&order=id.asc&limit=1000');
+    if(res.status===404)throw new Error('table');if(!res.ok)throw new Error(res.status);
+    const rows=await res.json(),players=new Map(),units={};
+    const who=x=>{const k=x.player_id+'|'+x.nickname;if(!players.has(k))players.set(k,{name:x.nickname,list:[]});return players.get(k)};
+    (await topScores(false,code,100).catch(()=>[])).forEach(who);
+    rows.forEach(x=>{who(x).list.push(x);units[x.unit]=(units[x.unit]||0)+1});
+    const t=v=>FR(esc(v)),list=[...players.values()].sort((a,b)=>a.name.localeCompare(b.name,'ko'));
+    const el=document.createElement('div');el.id='rep';
+    el.innerHTML='<div class="bar"><button class="btn pri" id="pr">PDF 저장 · 인쇄</button><button class="btn" id="cl">닫기</button></div><h1>수학 서바이버 · 틀린 문제</h1><p class="meta">방 '+esc(code)+' · 만든 날 '+new Date().toLocaleDateString('ko-KR')+' · 학생 '+list.length+'명 · 틀린 문제 '+rows.length+'개</p>'+
+      (rows.length?'<p class="meta"><b>단원별</b> '+Object.entries(units).sort((a,b)=>b[1]-a[1]).map(([u,n])=>esc(u)+' '+n+'개').join(' · ')+'</p>':'')+
+      (list.length?list.map(s=>'<section><h2>'+esc(s.name)+' <small>'+(s.list.length?s.list.length+'개':'틀린 문제 없음')+'</small></h2>'+(s.list.length?'<table><tr><th>단원</th><th>문제</th><th>고른 답</th><th>정답</th></tr>'+s.list.map(x=>'<tr><td>'+esc(x.unit)+'</td><td>'+t(x.question)+'</td><td>'+t(x.picked)+'</td><td><b>'+t(x.answer)+'</b></td></tr>').join('')+'</table>':'')+'</section>').join(''):'<p>아직 기록이 없어요.</p>');
+    document.body.appendChild(el);
+    el.querySelector('#pr').onclick=()=>window.print();el.querySelector('#cl').onclick=()=>el.remove();
+    btn.disabled=false;btn.innerHTML=label;
+  }catch(e){btn.disabled=false;btn.textContent=e.message==='table'?'수파베이스에 표를 먼저 만들어 주세요':'다시 시도 (연결 실패)'}
+}
 /* 선생님: 방 만들기 */
 async function openRoom(btn){
   if(!DB){roomScreen('');return}
@@ -771,9 +802,10 @@ async function openRoom(btn){
 function roomScreen(code){
   clearInterval(poll);
   const url=location.href.split(/[?#]/)[0]+'?room='+code;
-  ov.innerHTML='<div class="pn wide"><h1>수학 서바이버</h1><p class="un-list"><b>'+MODE_NAME[MODE]+'</b> · '+unitNames()+'</p><div class="host"><div class="join">'+(code?'<div id="qr"></div><b class="code">'+code+'</b><small>'+esc(url)+'</small>':'<div class="noqr">QR 자리</div><small>미리보기예요. 깃허브에 올리면 QR이 생겨요.</small>')+'</div><div class="board"><div class="bh">'+IC.cup+' 실시간 순위 <span id="cnt"></span></div><div id="list">학생을 기다리고 있어요…</div></div></div><div class="row"><button class="btn" id="back">단원 다시 고르기</button>'+(code?'':'<button class="btn pri" id="toS">학생 화면 보기</button>')+'</div></div>';
+  ov.innerHTML='<div class="pn wide"><h1>수학 서바이버</h1><p class="un-list"><b>'+MODE_NAME[MODE]+'</b> · '+unitNames()+'</p><div class="host"><div class="join">'+(code?'<div id="qr"></div><b class="code">'+code+'</b><small>'+esc(url)+'</small>':'<div class="noqr">QR 자리</div><small>미리보기예요. 깃허브에 올리면 QR이 생겨요.</small>')+'</div><div class="board"><div class="bh">'+IC.cup+' 실시간 순위 <span id="cnt"></span></div><div id="list">학생을 기다리고 있어요…</div></div></div><div class="row"><button class="btn" id="back">단원 다시 고르기</button>'+(code&&DB?'<button class="btn" id="wr">틀린 문제 내려받기</button>':'')+(code?'':'<button class="btn pri" id="toS">학생 화면 보기</button>')+'</div></div>';
   if(code){if(window.QRCode)new QRCode($('#qr'),{text:url,width:220,height:220});else $('#qr').textContent='QR을 못 불러왔어요. 아래 주소로 들어오세요.'}
   $('#back').onclick=()=>menu();
+  if(code&&DB)$('#wr').onclick=e=>wrongReport(code,e.currentTarget);
   if(!code)$('#toS').onclick=()=>{STUDENT=true;menu()};
   const draw=()=>{const list=$('#list');if(!list){clearInterval(poll);return}
     topScores(false,code||soloCode(),40).then(rows=>{if(!list.isConnected||!rows.length)return;$('#cnt').textContent=rows.length+'명';list.innerHTML=rows.map((x,i)=>'<div class="rw"><i>'+(['🥇','🥈','🥉'][i]||i+1)+'</i><span>'+esc(x.nickname)+'</span><b>'+rankText(Number(x.score))+'</b></div>').join('')}).catch(()=>{})};
