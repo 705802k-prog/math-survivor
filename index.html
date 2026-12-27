@@ -322,13 +322,13 @@ function lineSVG(perp){
   return svgBox(perp?l(40,120,240,120)+l(130,28,130,152)+'<path d="M130 104 h16 v16" fill="none" stroke="#dc2626" stroke-width="2.5"/>':l(45,75,235,50)+l(45,128,235,103));
 }
 /* 직선 위의 두 각, 또는 각 하나 */
-function rayPts(a,both){
+function rayPts(a,both,ask){
   const ox=both?140:a>90?150:100,oy=128,L=92,x=ox+L*Math.cos(rad(a)),y=oy-L*Math.sin(rad(a));
   const l=(x2,y2)=>'<line x1="'+ox+'" y1="'+oy+'" x2="'+x2+'" y2="'+y2+'" stroke="#111827" stroke-width="3" stroke-linecap="round"/>';
   const arc=(r,f,t,c)=>'<path d="M'+(ox+r*Math.cos(rad(f)))+' '+(oy-r*Math.sin(rad(f)))+' A'+r+' '+r+' 0 0 0 '+(ox+r*Math.cos(rad(t)))+' '+(oy-r*Math.sin(rad(t)))+'" fill="none" stroke="'+c+'" stroke-width="2.5"/>';
   const tx=(deg,d,t,c)=>'<text x="'+(ox+d*Math.cos(rad(deg)))+'" y="'+(oy-d*Math.sin(rad(deg))+6)+'" text-anchor="middle" fill="'+c+'">'+t+'</text>';
   if(both)return svgBox(l(ox-105,oy)+l(ox+105,oy)+l(x,y)+arc(20,0,a,BLUE)+tx(a/2,44,a+'°',BLUE)+arc(26,a,180,RED)+tx((a+180)/2,46,'?',RED));
-  return svgBox(l(ox+L,oy)+l(x,y)+(a===90?'<path d="M'+(ox+16)+' '+oy+' v-16 h-16" fill="none" stroke="#1d4ed8" stroke-width="2.5"/>':arc(20,0,a,BLUE))+tx(a/2,a===90?42:44,a+'°',BLUE));
+  return svgBox(l(ox+L,oy)+l(x,y)+(a===90?'<path d="M'+(ox+16)+' '+oy+' v-16 h-16" fill="none" stroke="#1d4ed8" stroke-width="2.5"/>':arc(20,0,a,BLUE))+tx(a/2,a===90?42:44,ask?'?':a+'°',ask?RED:BLUE));
 }
 /* 낱말 문제에 붙는 그림 (정답 이름으로 찾아요) */
 const SFIG={
@@ -558,6 +558,11 @@ angle:[
     return mk('시계가 '+h+'시예요. 두 바늘이 이루는 각도는?'+clockSVG(h),v+'°',h===6?'두 바늘이 일직선이 되니까 180° 예요.':'두 바늘이 직각을 이루니까 90° 예요.',['45°','60°','90°','120°','180°','360°'].filter(x=>x!==v+'°'),()=>'','시계가 '+h+'시일 때 두 바늘이 이루는 각도는?')},
   ()=>{const h=r(11)+1,v=Math.min(h,12-h)*30,k=v<90?'예각':v===90?'직각':v<180?'둔각':'일직선(180°)';
     return mk('시계가 '+h+'시예요. 두 바늘이 이루는 작은 쪽 각은?'+clockSVG(h),k,'직각(3시, 9시)보다 좁으면 예각, 넓으면 둔각이에요.',['예각','직각','둔각','일직선(180°)'].filter(x=>x!==k),()=>'','시계가 '+h+'시일 때 두 바늘이 이루는 작은 쪽 각은?')},
+  ()=>{const [q,v,why,pic]=pickOne([
+      ['일직선이 이루는 각도는?',180,'일직선은 직각 2개, 180° 예요.',180],['직각의 크기는?',90,'직각은 90° 예요.',90],
+      ['직각 2개를 이어 붙인 각도는?',180,'90° + 90° = 180°, 일직선이 돼요.'],['직각 3개를 이어 붙인 각도는?',270,'90° + 90° + 90° = 270° 예요.'],
+      ['한 바퀴 돈 각도는?',360,'한 바퀴는 직각 4개, 360° 예요.'],['일직선 2개가 이루는 한 바퀴의 각도는?',360,'180° + 180° = 360° 예요.']]);
+    return mk(q+(pic?rayPts(pic,false,true):''),v+'°',why,[90,180,270,360].filter(x=>x!==v).map(x=>x+'°'),()=>'',q)},
   ()=>{const four=r(2),a=rint(8,20)*5,b=rint(8,20)*5,total=four?360:180,v=four?360-a-b:180-a;
     return mk(four?'사각형의 두 각이 '+a+'°, '+b+'°예요. 나머지 두 각의 합은?':'삼각형의 한 각이 '+a+'°예요. 나머지 두 각의 합은?',v+'°',(four?'사각형':'삼각형')+'의 각의 합은 '+total+'° 예요.',[(four?180-a:360-a)+'°',(four?a+b:90+a)+'°',v+10+'°'],near(v,10,'°'))}
 ],
