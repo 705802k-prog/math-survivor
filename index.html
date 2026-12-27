@@ -581,7 +581,8 @@ mul:[
 ],
 frac:[
   /* 조금 긴 계산 (연습장에 풀어요): 받아올림 · 받아내림 · 세 수 */
-  ...[0,1,2,3].map(kind=>()=>{const d=rint(6,15),mix=n=>{const w=Math.floor(n/d),m=n%d;return m?(w?w+' ':'')+m+'/'+d:String(w)};
+  ...[0,1,2,3].map(kind=>()=>{if(kind===2&&r(5))kind=pickOne([0,1,3]);/* 세 수 계산은 어쩌다 한 번 */
+    const d=rint(6,15),mix=n=>{const w=Math.floor(n/d),m=n%d;return m?(w?w+' ':'')+m+'/'+d:String(w)};
     let x,y,z,v,q,why;
     if(kind===0){const a=rint(2,d-1),b=rint(d-a+1,d-1);x=rint(1,6)*d+a;y=rint(1,6)*d+b;v=x+y;q=mix(x)+' + '+mix(y)+' = ?';why='분수끼리의 합이 1보다 크면 자연수로 받아올려요.'}
     else if(kind===2){x=rint(2,6)*d+rint(1,d-1);y=rint(1,5)*d+rint(1,d-1);z=rint(1,x+y-d-1);v=x+y-z;q=mix(x)+' + '+mix(y)+' − '+mix(z)+' = ?';why='앞에서부터 차례로 계산해요. '+mix(x)+' + '+mix(y)+' = '+mix(x+y)}
@@ -598,7 +599,8 @@ frac:[
 ],
 dec:[
   /* 조금 긴 계산: 자릿수가 다른 소수 · 세 수 */
-  ...[0,1,2,3,4].map(kind=>()=>{const n=()=>rint(105,995)*10+(r(2)?rint(1,9):0);
+  ...[0,1,2,3,4].map(kind=>()=>{if((kind===2||kind===4)&&r(5))kind=pickOne([0,1,3]);/* 세 수 계산은 어쩌다 한 번 */
+    const n=()=>rint(105,995)*10+(r(2)?rint(1,9):0);
     let x,y,z,v,q,why;const s=k=>dec(k);
     if(kind===0){x=n();y=rint(1001,8999);v=x+y;q=s(x)+' + '+s(y)+' = ?';why='소수점의 자리를 맞추어 더해요.'}
     else if(kind===1){y=rint(1001,4999);x=y+rint(1100,5000);v=x-y;q=s(x)+' − '+s(y)+' = ?';why='소수점의 자리를 맞추고, 빈 자리는 0으로 생각해요.'}
