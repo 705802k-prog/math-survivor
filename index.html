@@ -580,6 +580,15 @@ mul:[
     return mk('□ × '+b+' = '+n+' 에서 □에 알맞은 수는?',q,n+' ÷ '+b+' = '+q,[q+1,q-1,q+10,q+2],near(q,1))}
 ],
 frac:[
+  /* 조금 긴 계산 (연습장에 풀어요): 받아올림 · 받아내림 · 세 수 */
+  ...[0,1,2,3].map(kind=>()=>{const d=rint(6,15),mix=n=>{const w=Math.floor(n/d),m=n%d;return m?(w?w+' ':'')+m+'/'+d:String(w)};
+    let x,y,z,v,q,why;
+    if(kind===0){const a=rint(2,d-1),b=rint(d-a+1,d-1);x=rint(1,6)*d+a;y=rint(1,6)*d+b;v=x+y;q=mix(x)+' + '+mix(y)+' = ?';why='분수끼리의 합이 1보다 크면 자연수로 받아올려요.'}
+    else if(kind===2){x=rint(2,6)*d+rint(1,d-1);y=rint(1,5)*d+rint(1,d-1);z=rint(1,x+y-d-1);v=x+y-z;q=mix(x)+' + '+mix(y)+' − '+mix(z)+' = ?';why='앞에서부터 차례로 계산해요. '+mix(x)+' + '+mix(y)+' = '+mix(x+y)}
+    else{const a=rint(1,d-2),b=rint(a+1,d-1),w=rint(4,9);x=w*d+a;y=rint(1,w-2)*d+b;v=x-y;
+      if(kind===1){q=mix(x)+' − '+mix(y)+' = ?';why=mix(x)+'를 '+(w-1)+' '+(a+d)+'/'+d+' 로 바꿔서 빼요.'}
+      else{q='□ + '+mix(y)+' = '+mix(x)+' 에서 □에 알맞은 수는?';why=mix(x)+' − '+mix(y)+' = '+mix(v)}}
+    return mk(q,mix(v),why,[mix(v+d),v>d?mix(v-d):'',mix(v+1),v>1?mix(v-1):''],k=>mix(v+d*(k+2)))}),
   ()=>{const d=rint(5,12),a=rint(1,d-2),b=rint(a+1,d-1),f=n=>n+'/'+d;
     return mk('□ + '+f(a)+' = '+f(b)+' 에서 □에 알맞은 수는?',f(b-a),f(b)+' − '+f(a)+' = '+f(b-a),[a+b<d?f(a+b):f(b-a+2),f(b-a+1),b-a>1?f(b-a-1):'',f(d-b+a)],k=>f(b-a+k+1))},
   ()=>{const d=rint(5,12),a=rint(1,d-1),f=n=>n+'/'+d,t=pickOne([['피자 한 판의','를 먹었어요. 남은 양은 전체의 얼마?'],['주스 한 병의','만큼 마셨어요. 남은 양은 전체의 얼마?'],['색 테이프 한 개의','만큼 썼어요. 남은 길이는 전체의 얼마?']]);
@@ -588,6 +597,16 @@ frac:[
     return mk('끈 '+w+' m 중에서 '+a+'/'+d+' m를 잘라 썼어요. 남은 끈은 몇 m?',f(w-1,d-a)+' m',w+' = '+(w-1)+' '+d+'/'+d+' 로 바꿔서 빼요.',[f(w,d-a)+' m',f(w-1,a)+' m',w-2>0?f(w-2,d-a)+' m':f(w,a)+' m'],k=>f(w+k,a)+' m')}
 ],
 dec:[
+  /* 조금 긴 계산: 자릿수가 다른 소수 · 세 수 */
+  ...[0,1,2,3,4].map(kind=>()=>{const n=()=>rint(105,995)*10+(r(2)?rint(1,9):0);
+    let x,y,z,v,q,why;const s=k=>dec(k);
+    if(kind===0){x=n();y=rint(1001,8999);v=x+y;q=s(x)+' + '+s(y)+' = ?';why='소수점의 자리를 맞추어 더해요.'}
+    else if(kind===1){y=rint(1001,4999);x=y+rint(1100,5000);v=x-y;q=s(x)+' − '+s(y)+' = ?';why='소수점의 자리를 맞추고, 빈 자리는 0으로 생각해요.'}
+    else if(kind===2){x=n();y=n();z=rint(1001,x+y-1001);v=x+y-z;q=s(x)+' + '+s(y)+' − '+s(z)+' = ?';why='앞에서부터 차례로 계산해요. '+s(x)+' + '+s(y)+' = '+s(x+y)}
+    else if(kind===3){y=n();x=y+rint(1100,6000);v=x-y;q=s(x)+' − □ = '+s(y)+' 에서 □에 알맞은 수는?';why=s(x)+' − '+s(y)+' = '+s(v)}
+    else{x=rint(30,60)*100+rint(1,9)*10;y=rint(105,195)*10;z=rint(205,995);v=x-y+z;q='물통에 물이 '+s(x)+' L 있었어요. '+s(y)+' L를 쓰고 '+s(z)+' L를 더 부었어요. 지금 물은 몇 L?';why=s(x)+' − '+s(y)+' + '+s(z)+' = '+s(v)}
+    const u=kind===4?' L':'';
+    return mk(q,s(v)+u,why,[s(v+100)+u,s(v+1000)+u,v>100?s(v-100)+u:'',s(v+10)+u,v>1000?s(v-1000)+u:''],k=>s(v+k*110+1)+u)}),
   ()=>{const a=rint(12,30)*10,b=rint(2,a/10-2)*5+5,x=dec(a*10),y=dec(b*10),v=dec((a-b)*10),sum=dec((a+b)*10),p=pickOne([['우유 '+x+' L 중에서 '+y+' L를 마셨어요. 남은 우유는?',' L',0],['리본 '+x+' m 중에서 '+y+' m를 썼어요. 남은 리본은?',' m',0],['고구마를 '+x+' kg 캐고, '+y+' kg 더 캤어요. 모두 몇 kg?',' kg',1]]),ans=p[2]?sum:v,n=p[2]?a+b:a-b;
     return mk(p[0],ans+p[1],x+(p[2]?' + ':' − ')+y+' = '+ans,[(p[2]?v:sum)+p[1],dec((n+10)*10)+p[1],dec((n+1)*10)+p[1],dec(Math.abs(n-10)*10)+p[1]],k=>dec((n+k*2)*10)+p[1])},
   ()=>{const a=rint(2,40),b=a+rint(2,40),x=dec(a*100),y=dec(b*100),v=b-a;
@@ -612,6 +631,8 @@ quad:[
   ()=>{const a=rint(5,14),b=rint(2,a-1),p=(a+b)*2;return mk('평행사변형의 둘레가 '+p+' cm이고 한 변이 '+a+' cm예요. 이웃한 변의 길이는?',b+' cm',p+' ÷ 2 = '+(a+b)+', '+(a+b)+' − '+a+' = '+b,[p-a+' cm',a+b+' cm',b+1+' cm',p-a*2+1+' cm'],near(b,2,' cm'))}
 ],
 poly:[
+  ()=>{const n=rint(3,6),v=n*(n-3)/2,name=['삼','사','오','육'][n-3]+'각형';
+    return mk(name+'에 그을 수 있는 대각선은 모두 몇 개?'+fig(regPts(n)),v+'개','이웃하지 않는 꼭짓점끼리 이어서 세어 봐요.',[0,2,5,9].filter(x=>x!==v).map(x=>x+'개'),()=>'',name+'에 그을 수 있는 대각선은 몇 개?')},
   ()=>{const n=rint(5,8),a=rint(3,12);return mk('둘레가 '+n*a+' cm인 '+nm(n)+'의 한 변은?',a+' cm',n*a+' ÷ '+n+' = '+a,[a+1+' cm',a-1+' cm',a+2+' cm',n+' cm'],near(a,3,' cm'))}
 ],
 move:[
@@ -631,7 +652,7 @@ line:[
 ]};
 function nextQ(L){
   if(!bag.length)bag=shuf(SEL.flatMap(u=>u==='frac'||u==='dec'?[u,u,u]:[u]));const id=bag.pop(),f=UNITS.find(u=>u[0]===id)[2];let p;
-  for(let k=0;k<8;k++){p=MORE[id]&&r(5)<2?pickOne(MORE[id])():f?f():(r(3)<2?uDecCalc():gen(L));if(p.q!==lastQ)break}lastQ=p.q;return{...p,unit:id,o:sortOpts(p.q,balance(p.q,p.ans,p.o)),q:josa(p.q),why:josa(p.why),short:josa(p.short)};
+  for(let k=0;k<8;k++){p=MORE[id]&&r(5)<(id==='frac'||id==='dec'?3:2)?pickOne(MORE[id])():f?f():(r(3)<2?uDecCalc():gen(L));if(p.q!==lastQ)break}lastQ=p.q;return{...p,unit:id,o:sortOpts(p.q,balance(p.q,p.ans,p.o)),q:josa(p.q),why:josa(p.why),short:josa(p.short)};
 }
 
 /* ---------- 순위: 키가 있으면 우리 반 전체(Supabase), 없으면 이 기기 ---------- */
