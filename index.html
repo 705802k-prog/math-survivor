@@ -105,7 +105,7 @@ kbd{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);borde
 <script>
 const $=s=>document.querySelector(s),cv=$('#c'),ctx=cv.getContext('2d'),ov=$('#ov');
 const r=n=>Math.floor(Math.random()*n),R=(a,b)=>a+Math.random()*(b-a),shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-let W,H,Z=1;function rs(){Z=Math.min(1,Math.max(.68,Math.min(innerWidth,innerHeight)/600));cv.width=innerWidth;cv.height=innerHeight;W=innerWidth/Z;H=innerHeight/Z}rs();addEventListener('resize',rs);
+let W,H,Z=1;function rs(){Z=Math.min(innerWidth,innerHeight)<600?.68:.92;cv.width=innerWidth;cv.height=innerHeight;W=innerWidth/Z;H=innerHeight/Z}rs();addEventListener('resize',rs);
 const U=['0.1','0.01','0.001'],fm=(a,l)=>(a/1000).toFixed(l);
 const dg=l=>{const d=[0,0,0];for(let k=0;k<l;k++)d[k]=k===l-1?1+r(9):r(10);return d[0]*100+d[1]*10+d[2]};
 
@@ -700,7 +700,7 @@ function spawn(boss,fin){
   G.en.push(boss?{x,y,hp,m:hp,sp:fin?62:55,r:fin?56:40,e:fin?'👹':'🐲',xp:fin?0:20,dmg:15*hit,boss:1,fin}:{x:at.x,y:at.y,hp,m:hp,sp:(f?105:65)+t*.2,r:f?12:15,e:f?'👻':'👾',xp:1,dmg:8*hit});
 }
 function levelUp(){
-  G.wait=true;SFX.level();if(G.pet)setTimeout(()=>meow(),300);release();const p=nextQ(Math.min(3,G.base+Math.floor((G.lv-1)/4)));
+  G.wait=true;SFX.level();release();const p=nextQ(Math.min(3,G.base+Math.floor((G.lv-1)/4)));
   ov.innerHTML='<div class="pn" style="text-align:left"><div class="tl"><span class="tag">LEVEL UP · Lv.'+G.lv+'</span><span class="calm">'+ico('<path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM16 10h1.500a2.500 2.500 0 0 1 0 5H16M8 3v3M12 3v3"/>')+' 지금은 시간도 체력도 멈췄어요. 천천히 풀어요!</span></div><div class="qq">'+FR(p.q)+'</div><div class="op">'+p.o.map((o,i)=>'<button><span class="k">'+'ABCD'[i]+'</span><span>'+FR(o)+'</span></button>').join('')+'</div><div class="fb">맞히면 강화 + 체력 10 회복 · 틀리면 체력 -15'+(G.fin?' · 순위는 이제 빨리 잡는 순!':'')+'</div></div>';
   const bs=ov.querySelectorAll('.op button');
   bs.forEach((b,i)=>b.onclick=()=>{G.tries++;
