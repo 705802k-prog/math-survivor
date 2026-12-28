@@ -691,9 +691,26 @@ async function topScores(today,code=ROOM||soloCode(),max=10){
   if(DB){const res=await api('quizmaze_scores?room_code=eq.'+code+'&select=player_id,nickname,score,corrects,created_at&order=score.desc&limit=1000'+(today?'&created_at=gte.'+from.toISOString():''));
     if(!res.ok)throw new Error(res.status);rows=await res.json()}
   else rows=localRows().filter(x=>!today||new Date(x.created_at)>=from).sort((a,b)=>b.score-a.score);
-  const seen=new Set();return rows.filter(x=>{const k=x.player_id+'|'+x.nickname;if(seen.has(k))return false;seen.add(k);return true}).slice(0,max);
+  const seen=new Set();return rows.filter(x=>{if(x.player_id===END_ID)return false;const k=x.player_id+'|'+x.nickname;if(seen.has(k))return false;seen.add(k);return true}).slice(0,max);
 }
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+/* 선생님이 '게임 끝내기'를 누르면 순위 표에 끝 표시를 한 줄 남기고, 학생 화면은 몇 초마다 확인해요 */
+const END_ID='teacher_end';let CLOSED=false,endPoll=0;
+async function isEnded(code){const res=await api('quizmaze_scores?room_code=eq.'+code+'&player_id=eq.'+END_ID+'&select=id&limit=1');if(!res.ok)throw new Error(res.status);return(await res.json()).length>0}
+function closedScreen(sent){
+  ov.innerHTML='<div class="pn"><span class="tag">게임 끝</span><h1>선생님이 게임을 끝냈어요</h1><p>이제 화면을 닫고 선생님을 봐 주세요 👀</p><div id="rb"></div></div>';
+  const box=$('#rb');(sent||Promise.resolve()).catch(()=>{}).then(()=>{if(box.isConnected)showRank(box,store('ds_nick')||'?')});
+}
+function kick(){
+  if(CLOSED)return;CLOSED=true;clearInterval(endPoll);clearInterval(poll);release();
+  const sent=G&&!G.over?saveScore(store('ds_nick')||'?',scoreOf(G,false),G.right):null;
+  G=null;closedScreen(sent);
+}
+function watchEnd(){
+  if(!DB)return;clearInterval(endPoll);
+  const check=()=>isEnded(ROOM).then(v=>{if(v)kick()}).catch(()=>{});
+  check();endPoll=setInterval(check,4000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!CLOSED)check()});
+}
 /* box 안에 오늘/전체 순위를 그려요. me 는 방금 올린 이름 */
 function showRank(box,me,today=!ROOM){
   box.innerHTML='<div class="rk"><div class="tabs"><b>'+IC.cup+' '+(DB?'우리 반 순위':'이 기기 순위')+'</b>'+(ROOM?'':'<button type="button" data-t="1" aria-pressed="'+today+'">오늘</button><button type="button" data-t="0" aria-pressed="'+!today+'">전체</button>')+'</div><div class="list">불러오는 중…</div></div>';
@@ -919,10 +936,17 @@ async function openRoom(btn){
 function roomScreen(code){
   clearInterval(poll);
   const url=location.href.split(/[?#]/)[0]+'?room='+code;
-  ov.innerHTML='<div class="pn wide"><h1>수학 서바이버</h1><p class="un-list"><b>'+MODE_NAME[MODE]+'</b> · '+unitNames()+'</p><div class="host"><div class="join">'+(code?'<div id="qr"></div><b class="code">'+code+'</b><small>'+esc(url)+'</small>':'<div class="noqr">QR 자리</div><small>미리보기예요. 깃허브에 올리면 QR이 생겨요.</small>')+'</div><div class="board"><div class="bh">'+IC.cup+' 실시간 순위 <span id="cnt"></span></div><div id="list">학생을 기다리고 있어요…</div></div></div><div class="row"><button class="btn" id="back">단원 다시 고르기</button>'+(code&&DB?'<button class="btn" id="wr">틀린 문제 내려받기</button>':'')+(code?'':'<button class="btn pri" id="toS">학생 화면 보기</button>')+'</div></div>';
+  ov.innerHTML='<div class="pn wide"><h1>수학 서바이버</h1><p class="un-list"><b>'+MODE_NAME[MODE]+'</b> · '+unitNames()+'</p><div class="host"><div class="join">'+(code?'<div id="qr"></div><b class="code">'+code+'</b><small>'+esc(url)+'</small>':'<div class="noqr">QR 자리</div><small>미리보기예요. 깃허브에 올리면 QR이 생겨요.</small>')+'</div><div class="board"><div class="bh">'+IC.cup+' 실시간 순위 <span id="cnt"></span></div><div id="list">학생을 기다리고 있어요…</div></div></div><div class="row"><button class="btn" id="back">단원 다시 고르기</button>'+(code&&DB?'<button class="btn" id="wr">틀린 문제 내려받기</button><button class="btn" id="fin">⛔ 게임 끝내기</button>':'')+(code?'':'<button class="btn pri" id="toS">학생 화면 보기</button>')+'</div></div>';
   if(code){if(window.QRCode)new QRCode($('#qr'),{text:url,width:220,height:220});else $('#qr').textContent='QR을 못 불러왔어요. 아래 주소로 들어오세요.'}
   $('#back').onclick=()=>menu();
   if(code&&DB)$('#wr').onclick=e=>wrongReport(code,e.currentTarget);
+  if(code&&DB){const fin=$('#fin'),label=fin.innerHTML,done=()=>{fin.disabled=true;fin.textContent='게임을 끝냈어요 ✓'};let armed=0;
+    isEnded(code).then(v=>{if(v)done()}).catch(()=>{});
+    /* 실수로 누르지 않게 두 번 눌러야 끝나요 */
+    fin.onclick=async()=>{if(!armed){fin.textContent='한 번 더 누르면 모두 끝나요';armed=setTimeout(()=>{armed=0;if(!fin.disabled)fin.innerHTML=label},3000);return}
+      clearTimeout(armed);armed=0;fin.disabled=true;fin.textContent='끝내는 중…';
+      try{const res=await api('quizmaze_scores',{room_code:code,player_id:END_ID,nickname:'끝',score:0,corrects:0});if(!res.ok)throw new Error(res.status);done()}
+      catch(e){fin.disabled=false;fin.textContent='다시 누르기 (연결 실패)'}}}
   if(!code)$('#toS').onclick=()=>{STUDENT=true;menu()};
   const draw=()=>{const list=$('#list');if(!list){clearInterval(poll);return}
     topScores(false,code||soloCode(),40).then(rows=>{if(!list.isConnected||!rows.length)return;$('#cnt').textContent=rows.length+'명';list.innerHTML=rows.map((x,i)=>'<div class="rw"><i>'+(['🥇','🥈','🥉'][i]||i+1)+'</i><span>'+esc(x.nickname)+'</span><b>'+rankText(Number(x.score),Number(x.corrects))+'</b></div>').join('')}).catch(()=>{})};
@@ -930,6 +954,7 @@ function roomScreen(code){
 }
 function menu(extra){
   G=null;clearInterval(poll);
+  if(CLOSED)return closedScreen();
   if(STUDENT)return studentMenu(extra);
   let last=null;try{last=JSON.parse(store('ds_host'))}catch(e){}
   ov.innerHTML='<div class="pn">'+(extra||'')+'<div class="hero" style="background-image:url('+HERO_SRC+')"></div><h1>수학 서바이버</h1><div class="sub">MATH SURVIVOR</div><div class="ul">게임 방식</div><div class="md">'+['boss','live'].map(m=>'<button type="button" class="btn" data-m="'+m+'" aria-pressed="'+(MODE===m)+'">'+MODE_NAME[m]+'</button>').join('')+'</div><div class="ul">단원 고르기 <small>여러 개 가능</small></div>'+unitPick()+'<div class="row"><button class="btn pri" id="host" style="font-size:20px;padding:16px 36px">'+IC.invite+' 학생 초대하기</button><button class="btn" id="start">혼자 해 보기</button>'+(last&&DB?'<button type="button" class="btn" id="last">지난 방 보기</button>':'')+'</div></div>';
@@ -1411,7 +1436,7 @@ function loop(ts){
   if(G&&!G.wait&&!G.over&&!document.hidden)update(dt);
   liveScore();draw();stick();
 }
-if(ROOM)joinRoom();else menu();requestAnimationFrame(loop);
+if(ROOM){joinRoom();watchEnd()}else menu();requestAnimationFrame(loop);
 </script>
 </body>
 </html>
