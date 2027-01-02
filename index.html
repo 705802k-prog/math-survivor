@@ -696,7 +696,13 @@ async function topScores(today,code=ROOM||soloCode(),max=10){
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 /* 선생님이 '게임 끝내기'를 누르면 순위 표에 끝 표시를 한 줄 남기고, 학생 화면은 몇 초마다 확인해요 */
 const END_ID='teacher_end';let CLOSED=false,endPoll=0;
-async function isEnded(code){const res=await api('quizmaze_scores?room_code=eq.'+code+'&player_id=eq.'+END_ID+'&select=id&limit=1');if(!res.ok)throw new Error(res.status);return(await res.json()).length>0}
+/* 방은 만든 지 하루가 지나면 저절로 닫혀요. OLD_ROOMS 이전에 만든 방은 모두 닫았어요 */
+const ROOM_LIFE=24*3600e3,OLD_ROOMS=Date.parse('2027-01-02T00:28:00Z');
+async function isEnded(code){
+  const [end,room]=await Promise.all([api('quizmaze_scores?room_code=eq.'+code+'&player_id=eq.'+END_ID+'&select=id&limit=1'),api('quizmaze_rooms?code=eq.'+code+'&select=created_at')]);
+  if(!end.ok||!room.ok)throw new Error(end.status+'/'+room.status);
+  if((await end.json()).length)return true;
+  const r=(await room.json())[0],t=r&&Date.parse(r.created_at);return !!t&&(t<OLD_ROOMS||Date.now()-t>ROOM_LIFE)}
 function closedScreen(sent){
   ov.innerHTML='<div class="pn"><span class="tag">게임 끝</span><h1>선생님이 게임을 끝냈어요</h1><p>이제 화면을 닫고 선생님을 봐 주세요 👀</p><div id="rb"></div></div>';
   const box=$('#rb');(sent||Promise.resolve()).catch(()=>{}).then(()=>{if(box.isConnected)showRank(box,store('ds_nick')||'?')});
