@@ -1036,7 +1036,7 @@ function spawn(boss,fin){
   if(!boss){const q=Math.random(),kind=t>=20&&q<.16?'mush':t>=50&&q<.30?'hog':t>=80&&q<.40?'big':'';
     if(kind){const p=freeSpot(x,y,8),K2={mush:{hp:hp*(f?4:2.5),sp:45+t*.12,r:18,dmg:12,xp:2},hog:{hp:hp*(f?1.8:1.3),sp:55+t*.15,r:15,dmg:12,xp:2},big:{hp:hp*(f?3:2),sp:50+t*.15,r:23,dmg:12,xp:1}}[kind];
       K2.dmg*=hit;G.en.push({x:p.x,y:p.y,m:K2.hp,e:'👾',k:kind,cd:1+Math.random()*1.5,...K2});
-      if(!G.met[kind]){G.met[kind]=1;G.tm={mush:'🍄 버섯 몬스터 등장! 튼튼해요',hog:'🦔 고슴도치 등장! 돌진을 피해요',big:'🫧 왕슬라임 등장! 터지면 둘로 나뉘어요'}[kind];G.ts=2.4}
+      if(!G.met[kind]){G.met[kind]=1;G.tm={mush:'🍄 버섯 몬스터 등장! 튼튼해요',hog:'🐗 멧돼지 등장! 돌진을 피해요',big:'🫧 왕슬라임 등장! 터지면 둘로 나뉘어요'}[kind];G.ts=2.4}
       return}}
   G.en.push(boss?{x,y,hp,m:hp,sp:fin?62:55,r:fin?56:40,e:fin?'👹':'🐲',xp:fin?0:20,dmg:15*hit,boss:1,fin,king:fin||(MODE==='live'&&G.t>=230)}:{x:at.x,y:at.y,hp,m:hp,sp:(f?105:65)+t*.2,r:f?12:15,e:f?'👻':'👾',xp:1,dmg:8*hit});
 }
